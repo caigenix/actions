@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  setup-cmake:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./setup-cmake
+      - name: Configure and build a small project with them
+        shell: bash
+        run: |
+          cmake --version
+          ninja --version
+          mkdir "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          printf 'cmake_minimum_required(VERSION 4.4)\nproject(hello NONE)\nadd_custom_target(hello ALL COMMAND ${CMAKE_COMMAND} -E echo hello)\n' > CMakeLists.txt
+          cmake -S . -B build -G Ninja
+          cmake --build build
+      # The second time, it finds both on the PATH.
+      - uses: ./setup-cmake
+
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: benchmark/test.sh
+      - run: shellcheck benchmark/*.sh setup-cmake/*.sh
